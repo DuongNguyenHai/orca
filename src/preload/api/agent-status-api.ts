@@ -7,6 +7,7 @@ import type {
 import type { AgentInterruptInferenceRequest } from '../../shared/agent-interrupt-intent'
 import type { AgentQuestionAnsweredInferenceRequest } from '../../shared/agent-question-answered-intent'
 import type { ComputerAwakeStatus } from '../../shared/computer-awake-mode'
+import type { ClaudeStatusLineContext } from '../../shared/claude-statusline-rate-limits'
 
 export type AgentStatusApi = {
   /** Listen for agent status updates forwarded from native hook receivers. */
@@ -30,6 +31,8 @@ export type AgentStatusApi = {
       ptyId?: string
     }) => void
   ) => () => void
+  /** One Claude pane's context-window fill (0–100) from its statusline. */
+  onClaudeContext?: (callback: (data: ClaudeStatusLineContext) => void) => () => void
   getMigrationUnsupportedSnapshot: () => Promise<MigrationUnsupportedPtyEntry[]>
   /** Drop a paneKey from the main-process hook cache and on-disk last-status file. Fire-and-forget. */
   drop: (paneKey: string) => void

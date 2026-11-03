@@ -4,7 +4,12 @@ import type {
   AgentStatusClearIpcPayload,
   AgentStatusIpcPayload
 } from '../../../shared/agent-status-types'
-import type { ClaudeStatusLineRateLimits } from '../../../shared/claude-statusline-rate-limits'
+import {
+  parseClaudeStatusLineBody,
+  parseClaudeStatusLineContext,
+  type ClaudeStatusLineContext,
+  type ClaudeStatusLineRateLimits
+} from '../../../shared/claude-statusline-rate-limits'
 import type { HookTransportInterferenceReport } from '../../../shared/agent-hook-transport-interference'
 import {
   getLegacyStatusListingOrder,
@@ -118,6 +123,24 @@ export abstract class AgentHookServerListeners extends AgentHookServerState {
     listener: ((event: ClaudeStatusLineRateLimits) => void) | null
   ): void {
     this.onClaudeStatusLine = listener
+  }
+
+  protected onClaudeContext: ((context: ClaudeStatusLineContext) => void) | null = null
+
+  // One pane's context-window fill, for the tab's context ring.
+  setClaudeContextListener(listener: ((context: ClaudeStatusLineContext) => void) | null): void {
+    this.onClaudeContext = listener
+  }
+
+  protected emitClaudeStatusLine(body: unknown): void {
+    const rateLimits = parseClaudeStatusLineBody(body)
+    if (rateLimits) {
+      this.onClaudeStatusLine?.(rateLimits)
+    }
+    const context = parseClaudeStatusLineContext(body)
+    if (context) {
+      this.onClaudeContext?.({ ...context, paneKey: this.resolvePaneKeyAlias(context.paneKey) })
+    }
   }
 
   subscribeStatusChanges(listener: (statuses: AgentHookStatusChangeEntry[]) => void): () => void {

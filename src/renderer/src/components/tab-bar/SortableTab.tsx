@@ -29,6 +29,7 @@ import { useTabStripSlotProps } from './use-tab-strip-slot-props'
 import { useTabStripPointerActivation } from './tab-strip-pointer-activation'
 import { useTabContextMenuOpening } from './tab-context-menu-opening'
 import { TerminalTabLeadingIcon } from './TerminalTabLeadingIcon'
+import { TabTrailingMarks } from './TabContextRing'
 import {
   isTerminalTabActivityLive,
   terminalTabHasUnreadActivity
@@ -290,12 +291,7 @@ export default function SortableTab({
       ) : (
         <span className={`${TAB_LABEL_WIDTH_CLASSES} mr-1`}>{displayTitle}</span>
       )}
-      {tab.color && !isEditing && (
-        <span
-          className="mr-1.5 size-2 rounded-full shrink-0"
-          style={{ backgroundColor: tab.color }}
-        />
-      )}
+      {!isEditing && <TabTrailingMarks tab={tab} agent={tabAgent} onActivate={onActivate} />}
       {isExpanded && !isEditing && (
         <button
           className={`mr-1 flex items-center justify-center w-4 h-4 rounded-sm shrink-0 ${

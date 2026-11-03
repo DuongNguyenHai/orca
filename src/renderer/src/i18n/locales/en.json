@@ -22094,6 +22094,24 @@
       "open": "{{review}}: Open"
     }
   },
+  "tabContextRing": {
+    "label": "Context window {{percent}}% used",
+    "title": "Context",
+    "used": "{{percent}}% used",
+    "rows": {
+      "cacheRead": "Cache read",
+      "cacheWrite": "Cache write",
+      "input": "New input",
+      "buffer": "Autocompact buffer",
+      "free": "Free space"
+    },
+    "lastResponse": "Last response",
+    "sessionTotal": "Session total",
+    "sessionTotalValue": "{{input}} in · {{output}} out",
+    "untilCompact": "~{{tokens}} until auto-compact",
+    "compact": "Compact session",
+    "compactHint": "Send /compact to this session"
+  },
   "tabHoverCard": {
     "browser": "Browser",
     "editor": "Editor",

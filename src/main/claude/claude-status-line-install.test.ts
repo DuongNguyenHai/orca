@@ -141,11 +141,21 @@ describe('Claude statusLine on Windows', () => {
   })
 
   it.each(['C:/tools/my-statusline.cmd', 'powershell -NoProfile -File C:\\tools\\statusline.ps1'])(
-    'never overwrites or removes a user statusLine: %s',
+    'wraps a user statusLine and hands it back on remove: %s',
     (command) => {
       seedStatusLine(command)
       new ClaudeHookService().install(CURRENT_CLAUDE)
-      expect(readSettings().statusLine).toEqual({ type: 'command', command })
+      const wrapped = readSettings().statusLine.command as string
+      const id = /claude-statusline\.cmd ([0-9a-f]{12})$/.exec(wrapped)?.[1]
+      expect(wrapped.startsWith(getManagedStatusLineCommand(scriptPath))).toBe(true)
+      expect(
+        readFileSync(
+          join(tmpHome, '.orca', 'agent-hooks', `claude-statusline-inner-${id}.txt`),
+          'utf8'
+        )
+      ).toBe(command)
+      new ClaudeHookService().install(CURRENT_CLAUDE)
+      expect(readSettings().statusLine.command).toBe(wrapped)
       new ClaudeHookService().remove()
       expect(readSettings().statusLine).toEqual({ type: 'command', command })
     }

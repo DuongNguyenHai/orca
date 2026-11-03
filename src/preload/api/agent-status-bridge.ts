@@ -7,6 +7,7 @@ import type {
 } from '../../shared/agent-status-types'
 import type { AgentInterruptInferenceRequest } from '../../shared/agent-interrupt-intent'
 import type { AgentQuestionAnsweredInferenceRequest } from '../../shared/agent-question-answered-intent'
+import type { ClaudeStatusLineContext } from '../../shared/claude-statusline-rate-limits'
 import type { PreloadApi } from '../api-types'
 
 export const agentStatusApi = {
@@ -60,6 +61,12 @@ export const agentStatusApi = {
     ) => callback(data)
     ipcRenderer.on('agentStatus:legacyWorkerTerminalRecovery', listener)
     return () => ipcRenderer.removeListener('agentStatus:legacyWorkerTerminalRecovery', listener)
+  },
+  onClaudeContext: (callback: (data: ClaudeStatusLineContext) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, data: ClaudeStatusLineContext): void =>
+      callback(data)
+    ipcRenderer.on('agentStatus:claudeContext', listener)
+    return () => ipcRenderer.removeListener('agentStatus:claudeContext', listener)
   },
   getMigrationUnsupportedSnapshot: (): Promise<MigrationUnsupportedPtyEntry[]> =>
     ipcRenderer.invoke('agentStatus:getMigrationUnsupportedSnapshot'),

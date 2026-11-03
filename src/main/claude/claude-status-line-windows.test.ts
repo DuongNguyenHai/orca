@@ -171,6 +171,31 @@ describe.skipIf(process.platform !== 'win32')('Claude statusLine delivery on Win
     expect(posts).toHaveLength(shells.length)
   }, 60_000)
 
+  it('wraps a user statusLine: prints its line under both hosts and still posts', async () => {
+    const scratch = mkdtempSync(join(tmpdir(), 'orca-user-statusline-'))
+    const userScript = join(scratch, 'user-line.mjs')
+    writeFileSync(
+      userScript,
+      "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>process.stdout.write('user:'+JSON.parse(s).model.display_name))"
+    )
+    try {
+      const { command, posts, run } = await installInto('orca-claude-statusline-wrap-', {
+        statusLine: { type: 'command', command: `node "${userScript}"` }
+      })
+      const shells = [
+        { program: powershellPath(), args: [...POWERSHELL_ARGS, command] },
+        { program: findGitBash(), args: ['-c', command] }
+      ]
+      for (const [index, shell] of shells.entries()) {
+        const result = await run(shell.program, shell.args, index + 1)
+        expect(result.stdout.trim()).toBe('user:Opus')
+        expect(parseClaudeStatusLineBody(posts[index])).toEqual(EXPECTED_RATE_LIMITS)
+      }
+    } finally {
+      removeTreeSync(scratch)
+    }
+  }, 60_000)
+
   it('starts no PowerShell per tick for a profile path with a space', async () => {
     const { command, posts, run } = await installInto('orca claude statusline space ')
     expect(command).toBe(LEGACY_COMMAND)

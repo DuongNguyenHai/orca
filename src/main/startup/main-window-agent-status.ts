@@ -108,6 +108,11 @@ export function installMainWindowAgentStatusListeners(options: MainWindowAgentSt
     state.mainWindow?.webContents.send('agentStatus:clear', clear)
     getDashboardPopoutWindow()?.webContents.send('agentStatus:clear', clear)
   })
+  agentHookServer.setClaudeContextListener((context) => {
+    if (!state.mainWindow?.isDestroyed()) {
+      state.mainWindow?.webContents.send('agentStatus:claudeContext', context)
+    }
+  })
   setMigrationUnsupportedPtyListener((event) => {
     if (state.mainWindow?.isDestroyed()) {
       return
@@ -126,6 +131,7 @@ export function clearMainWindowAgentStatusListeners(): void {
   // Detach window listeners before destroyed WebContents; only deliberate window recreation replays.
   agentHookServer.setListener(null)
   agentHookServer.setPaneStatusClearListener(null)
+  agentHookServer.setClaudeContextListener(null)
   setMigrationUnsupportedPtyListener(null)
   // Stop the timer only; retained working entries resume on reopened show without hook replay.
   stopSyntheticTitleSpinnerTimer()

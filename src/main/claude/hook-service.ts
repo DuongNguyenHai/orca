@@ -35,7 +35,11 @@ import {
 
 export { getManagedScript }
 import { getManagedStatusLineScript } from './statusline-script'
-import { installClaudeManagedStatusLine, retireClaudeManagedStatusLine } from './statusline-install'
+import {
+  installClaudeManagedStatusLine,
+  removeClaudeManagedStatusLine,
+  retireClaudeManagedStatusLine
+} from './statusline-install'
 import { refuseProfileAtDefaultHome } from './claude-profile-hook-target'
 import {
   applyManagedHooks,
@@ -48,11 +52,9 @@ import {
   getRemoteConfigPath,
   getRemoteManagedEventCommand,
   getStatusLineInstallMarkerPath,
-  getStatusLineScriptFileName,
   getStatusLineScriptPath,
   findManagedEventHookForms,
   removeManagedHooks,
-  removeManagedStatusLine,
   type ClaudeCompatibleHookSettings
 } from './hook-settings'
 import { claudeAcceptsExecFormHooks } from './claude-hook-event-versions'
@@ -300,9 +302,9 @@ export class ClaudeHookService {
       config,
       getManagedScriptFileName(this.options.settings)
     )
-    const { config: nextConfig, changed: statusLineChanged } = removeManagedStatusLine(
+    const { config: nextConfig, changed: statusLineChanged } = removeClaudeManagedStatusLine(
       hooksRemoved,
-      getStatusLineScriptFileName(this.options.settings)
+      this.options.settings
     )
     if (hooksChanged || statusLineChanged) {
       writeHooksJson(configPath, nextConfig)

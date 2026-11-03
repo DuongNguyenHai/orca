@@ -49,6 +49,69 @@ function parseWindow(value: unknown): ClaudeStatusLineWindow | null {
   }
 }
 
+export type ClaudeStatusLineContext = {
+  paneKey: string
+  percent: number
+  windowSize: number | null
+  cacheRead: number
+  cacheWrite: number
+  input: number
+  /** Last response; it joins the context on the next turn. */
+  output: number
+  totalInput: number | null
+  totalOutput: number | null
+}
+
+type StatusLineContextWindow = {
+  used_percentage?: unknown
+  context_window_size?: unknown
+  total_input_tokens?: unknown
+  total_output_tokens?: unknown
+  current_usage?: {
+    input_tokens?: unknown
+    output_tokens?: unknown
+    cache_creation_input_tokens?: unknown
+    cache_read_input_tokens?: unknown
+  } | null
+}
+
+/** The pane's context-window fill from the same statusline post; null without a pane key or reading. */
+export function parseClaudeStatusLineContext(body: unknown): ClaudeStatusLineContext | null {
+  if (typeof body !== 'object' || body === null) {
+    return null
+  }
+  const fields = body as { payload?: unknown; paneKey?: unknown }
+  if (typeof fields.paneKey !== 'string' || !fields.paneKey || typeof fields.payload !== 'string') {
+    return null
+  }
+  let payload: unknown
+  try {
+    payload = JSON.parse(fields.payload)
+  } catch {
+    return null
+  }
+  const contextWindow = (payload as { context_window?: StatusLineContextWindow } | null)
+    ?.context_window
+  const used = finiteNumber(contextWindow?.used_percentage)
+  if (used === undefined) {
+    return null
+  }
+  const usage = contextWindow?.current_usage
+  const tokens = (value: unknown): number => Math.max(finiteNumber(value) ?? 0, 0)
+  const windowSize = finiteNumber(contextWindow?.context_window_size)
+  return {
+    paneKey: fields.paneKey,
+    percent: Math.round(Math.min(Math.max(used, 0), 100)),
+    windowSize: windowSize && windowSize > 0 ? windowSize : null,
+    cacheRead: tokens(usage?.cache_read_input_tokens),
+    cacheWrite: tokens(usage?.cache_creation_input_tokens),
+    input: tokens(usage?.input_tokens),
+    output: tokens(usage?.output_tokens),
+    totalInput: finiteNumber(contextWindow?.total_input_tokens) ?? null,
+    totalOutput: finiteNumber(contextWindow?.total_output_tokens) ?? null
+  }
+}
+
 /** Parse managed statusline form data; null means no usable rate-limit windows. */
 export function parseClaudeStatusLineBody(body: unknown): ClaudeStatusLineRateLimits | null {
   if (typeof body !== 'object' || body === null) {

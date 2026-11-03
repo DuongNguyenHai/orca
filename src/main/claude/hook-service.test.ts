@@ -256,7 +256,7 @@ describe('ClaudeHookService.install', () => {
     }
   })
 
-  it('never overwrites a user-owned statusLine command', () => {
+  it('wraps a user-owned statusLine command and restores it on remove', () => {
     const tmpHome = mkdtempSync(join(tmpdir(), 'orca-claude-user-statusline-'))
     vi.stubEnv('HOME', tmpHome)
     vi.stubEnv('USERPROFILE', tmpHome)
@@ -276,10 +276,7 @@ describe('ClaudeHookService.install', () => {
       expect(new ClaudeHookService().install().state).toBe('installed')
 
       const settings = JSON.parse(readFileSync(settingsPath, 'utf-8'))
-      expect(settings.statusLine).toEqual({
-        type: 'command',
-        command: '/usr/local/bin/my-statusline'
-      })
+      expect(settings.statusLine.command).toMatch(/(ORCA_STATUSLINE_WRAP=|\.cmd )[0-9a-f]{12}/)
 
       new ClaudeHookService().remove()
       const afterRemove = JSON.parse(readFileSync(settingsPath, 'utf-8'))

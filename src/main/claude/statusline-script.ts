@@ -13,6 +13,7 @@ import { getManagedCommand } from './hook-settings'
 
 const STATUSLINE_CLEANUP_LABEL = 'orca_statusline_cleanup'
 const STATUSLINE_PROBE_LABEL = 'orca_statusline_probe'
+const STATUSLINE_INNER_LABEL = 'orca_statusline_inner'
 
 // PowerShell needs a bare safe path; unsafe paths keep runtime HOME to avoid per-tick PowerShell spawns.
 export function getManagedStatusLineCommand(scriptPath: string): string {
@@ -22,21 +23,30 @@ export function getManagedStatusLineCommand(scriptPath: string): string {
   )
 }
 
-// Forward live usage without OAuth polling; emit no stdout to preserve the terminal statusline.
+// Forward live usage without OAuth polling. Alone it prints nothing; wrapping a user statusline
+// (id from argv or ORCA_STATUSLINE_WRAP) it runs that command and prints its line.
 export function getManagedStatusLineScript(target: 'local' | 'posix' = 'local'): string {
   if (target === 'local' && process.platform === 'win32') {
     return [
       '@echo off',
       'setlocal',
       WINDOWS_CLAUDE_BACKGROUND_JOB_GUARD,
+      'set "ORCA_STATUSLINE_WRAP_ID=%~1"',
+      'if not defined ORCA_STATUSLINE_WRAP_ID set "ORCA_STATUSLINE_WRAP_ID=%ORCA_STATUSLINE_WRAP%"',
+      'if defined ORCA_STATUSLINE_WRAP_ID for /f "delims=0123456789abcdef" %%d in ("%ORCA_STATUSLINE_WRAP_ID%") do set "ORCA_STATUSLINE_WRAP_ID="',
       // Endpoint refresh never sets the pane key, so this guard can precede stdin capture.
-      'if "%ORCA_PANE_KEY%"=="" exit /b 0',
+      'if not defined ORCA_STATUSLINE_WRAP_ID if "%ORCA_PANE_KEY%"=="" exit /b 0',
       // UUID suffixes and sanitized legacy delimiters keep filenames safe.
-      'set "ORCA_STATUSLINE_PANE_ID=%ORCA_PANE_KEY:~-36%"',
+      'set "ORCA_STATUSLINE_PANE_ID=%RANDOM%%RANDOM%"',
+      'if defined ORCA_PANE_KEY set "ORCA_STATUSLINE_PANE_ID=%ORCA_PANE_KEY:~-36%"',
       'set "ORCA_STATUSLINE_PANE_ID=%ORCA_STATUSLINE_PANE_ID::=_%"',
       // Buffer before spawning curl; per-pane names avoid same-second %RANDOM% collisions.
       'set "ORCA_STATUSLINE_PAYLOAD_FILE=%TEMP%\\orca-claude-statusline-%ORCA_STATUSLINE_PANE_ID%.tmp"',
       `${WINDOWS_HOOK_STDIN_READER} >"%ORCA_STATUSLINE_PAYLOAD_FILE%" 2>nul`,
+      // %~dpn0 must resolve here: inside a called label it names the label, not this script.
+      'if defined ORCA_STATUSLINE_WRAP_ID set "ORCA_STATUSLINE_INNER_FILE=%~dpn0-inner-%ORCA_STATUSLINE_WRAP_ID%.txt"',
+      `if defined ORCA_STATUSLINE_WRAP_ID call :${STATUSLINE_INNER_LABEL}`,
+      `if "%ORCA_PANE_KEY%"=="" goto :${STATUSLINE_CLEANUP_LABEL}`,
       // Builtin throttling avoids findstr and curl spawns on streaming ticks.
       'set "ORCA_STATUSLINE_STAMP_FILE=%TEMP%\\orca-claude-statusline-last-%ORCA_STATUSLINE_PANE_ID%.tmp"',
       'set "ORCA_STATUSLINE_NOW="',
@@ -50,9 +60,9 @@ export function getManagedStatusLineScript(target: 'local' | 'posix' = 'local'):
       `if not defined ORCA_STATUSLINE_ELAPSED goto :${STATUSLINE_PROBE_LABEL}`,
       `if %ORCA_STATUSLINE_ELAPSED% GEQ 0 if %ORCA_STATUSLINE_ELAPSED% LSS ${CLAUDE_STATUSLINE_MIN_POST_INTERVAL_SECONDS} goto :${STATUSLINE_CLEANUP_LABEL}`,
       `:${STATUSLINE_PROBE_LABEL}`,
-      // Non-subscriber payloads lack rate_limits; skip their endpoint lookup and curl spawn.
+      // Payloads without usage fields carry nothing to forward; skip the endpoint lookup and curl spawn.
       // Escaped quotes match the JSON key, avoiding false matches in paths.
-      '"%SystemRoot%\\System32\\findstr.exe" /c:\\"rate_limits\\" "%ORCA_STATUSLINE_PAYLOAD_FILE%" >nul 2>nul',
+      '"%SystemRoot%\\System32\\findstr.exe" /c:\\"rate_limits\\" /c:\\"context_window\\" "%ORCA_STATUSLINE_PAYLOAD_FILE%" >nul 2>nul',
       `if errorlevel 1 goto :${STATUSLINE_CLEANUP_LABEL}`,
       // Refresh stale endpoint coordinates after Orca restarts, falling back to PTY env.
       'if defined ORCA_AGENT_HOOK_ENDPOINT if exist "%ORCA_AGENT_HOOK_ENDPOINT%" call "%ORCA_AGENT_HOOK_ENDPOINT%" 2>nul',
@@ -79,6 +89,17 @@ export function getManagedStatusLineScript(target: 'local' | 'posix' = 'local'):
       `:${STATUSLINE_CLEANUP_LABEL}`,
       'del "%ORCA_STATUSLINE_PAYLOAD_FILE%" >nul 2>nul',
       'exit /b 0',
+      `:${STATUSLINE_INNER_LABEL}`,
+      'if not exist "%ORCA_STATUSLINE_INNER_FILE%" exit /b 0',
+      'set "ORCA_STATUSLINE_INNER="',
+      'set /p ORCA_STATUSLINE_INNER=<"%ORCA_STATUSLINE_INNER_FILE%"',
+      'if not defined ORCA_STATUSLINE_INNER exit /b 0',
+      // Claude runs Windows statuslines in Git Bash; plain cmd covers hosts without bash on PATH.
+      'bash -c "eval \\"$ORCA_STATUSLINE_INNER\\"" <"%ORCA_STATUSLINE_PAYLOAD_FILE%"',
+      'if not "%ERRORLEVEL%"=="9009" exit /b 0',
+      'setlocal EnableDelayedExpansion',
+      'cmd /d /s /c "!ORCA_STATUSLINE_INNER!" <"%ORCA_STATUSLINE_PAYLOAD_FILE%"',
+      'exit /b 0',
       ''
     ].join('\r\n')
   }
@@ -91,13 +112,23 @@ export function getManagedStatusLineScript(target: 'local' | 'posix' = 'local'):
     '  payload="${payload}${orca_statusline_line}\n"',
     'done',
     'payload=${payload%?}',
+    'orca_statusline_wrap_id=${1:-${ORCA_STATUSLINE_WRAP-}}',
+    'case "$orca_statusline_wrap_id" in \'\'|*[!0-9a-f]*) orca_statusline_wrap_id= ;; esac',
+    'orca_statusline_inner_file="${0%.sh}-inner-${orca_statusline_wrap_id}.txt"',
+    'if [ -n "$orca_statusline_wrap_id" ] && [ -r "$orca_statusline_inner_file" ]; then',
+    '  orca_statusline_inner=',
+    '  IFS= read -r orca_statusline_inner <"$orca_statusline_inner_file" || :',
+    '  if [ -n "$orca_statusline_inner" ]; then',
+    '    printf \'%s\' "$payload" | /bin/sh -c "$orca_statusline_inner"',
+    '  fi',
+    'fi',
     'if [ -z "$payload" ]; then',
     '  exit 0',
     'fi',
     ...buildPosixClaudeBackgroundJobGuardLines(),
-    // Non-subscriber payloads lack rate_limits; avoid spawning curl for them.
+    // Payloads without usage fields carry nothing to forward; avoid spawning curl for them.
     'case "$payload" in',
-    '  *\'"rate_limits"\'*) ;;',
+    '  *\'"rate_limits"\'*|*\'"context_window"\'*) ;;',
     '  *) exit 0 ;;',
     'esac',
     'if [ -n "$ORCA_AGENT_HOOK_ENDPOINT" ] && [ -r "$ORCA_AGENT_HOOK_ENDPOINT" ]; then',
