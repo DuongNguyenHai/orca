@@ -71,7 +71,8 @@ const fsAllowances: Record<string, readonly string[]> = {
   // The browser helper passes a sign-in link, not credentials.
   'claude-accounts/claude-sign-in-browser.ts': ['rm', 'writeFile'],
   // This write targets stdout, not a file.
-  'claude-accounts/claude-profile-wsl-entry.ts': ['write']
+  'claude-accounts/claude-profile-wsl-entry.ts': ['write'],
+  'rate-limits/claude-idle-login-refresh.ts': ['writeFileAtomicallyIfUnchanged']
 }
 const mutation =
   /^(?:write(?:File|Json|Sync|v|.*Credentials|.*Keychain)?$|write(?:File|Json)|appendFile|copyFile|cp(?:Sync)?$|rename(?:Sync)?$|unlink(?:Sync)?$|rm(?:dir)?(?:Sync)?$|truncate(?:Sync)?$|createWriteStream|symlink(?:Sync)?$|link(?:Sync)?$|chmod(?:Sync)?$|mkdir(?:Sync)?$|mkdtemp(?:Sync)?$|open(?:Sync)?$|delete.*Keychain|refreshClaudeOauth)/
@@ -93,6 +94,13 @@ const WRITE_CALL =
 const SECURITY_RUNNER = 'main/macos-keychain/generic-password.ts'
 // Only account removal may delete Keychain items.
 const KEYCHAIN_DELETE_OWNER = 'main/claude-accounts/claude-account-folder.ts'
+// Only the idle-account renewal may rotate a login, and only under Claude's own refresh locks.
+const IDLE_LOGIN_REFRESH_OWNER = 'main/rate-limits/claude-idle-login-refresh.ts'
+const IDLE_LOGIN_REFRESH_KINDS = [
+  'token refresh',
+  'credentials file write',
+  'credentials file write through a name'
+]
 
 /** Follow aliases of credential file paths. */
 function credentialFileNames(text: string): Set<string> {
@@ -131,6 +139,13 @@ function credentialFileNames(text: string): Set<string> {
 }
 
 function credentialMutations(text: string, file = ''): string[] {
+  const found = scanCredentialMutations(text, file)
+  return file === IDLE_LOGIN_REFRESH_OWNER
+    ? found.filter((kind) => !IDLE_LOGIN_REFRESH_KINDS.includes(kind))
+    : found
+}
+
+function scanCredentialMutations(text: string, file: string): string[] {
   const found: string[] = []
   // Computed security verbs could hide writes; require literal verbs outside the runner.
   if (
@@ -295,6 +310,19 @@ it.each([
   "const file = join(home, '.credentials.json')\nconst raw = await readFile(file, 'utf8')"
 ])('the credential check leaves a read alone: %s', (source) => {
   expect(credentialMutations(source)).toEqual([])
+})
+
+it('lets only the idle-login renewal rotate a token or rewrite a credentials file', () => {
+  const rotate =
+    "const file = join(dir, '.credentials.json')\nfetch('/oauth/token', { body: 'refresh_token' })\nwriteFileAtomicallyIfUnchanged(file, raw, next)"
+  expect(credentialMutations(rotate, IDLE_LOGIN_REFRESH_OWNER)).toEqual([])
+  expect(credentialMutations(rotate, 'main/rate-limits/claude-fetcher.ts')).not.toEqual([])
+  expect(
+    credentialMutations(
+      "execSecurityCommand(['add-generic-password', '-s', service])",
+      IDLE_LOGIN_REFRESH_OWNER
+    )
+  ).not.toEqual([])
 })
 
 it('lets only account removal delete a Keychain item, and nothing add one', () => {

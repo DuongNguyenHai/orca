@@ -5,6 +5,7 @@ import {
   resolveClaudeOAuthCredentialReadOptions
 } from './claude-oauth-credentials'
 import { fetchClaudeOAuthUsage } from './claude-oauth-usage-request'
+import { refreshIdleClaudeLogin } from './claude-idle-login-refresh'
 import { classifyClaudeOAuthUsageError } from './claude-usage-error-classification'
 import { OAuthUsageError } from './claude-oauth-usage-error'
 import type { ClaudeRateLimitFetchOptions } from './claude-usage-fetch-options'
@@ -63,6 +64,18 @@ export async function fetchActiveClaudeRateLimits(
     return await fetchClaudeOAuthUsage(credentials.token, options?.signal)
   } catch (error) {
     const { failureKind } = classifyClaudeOAuthUsageError(error)
+    const accountDir = options?.authPreparation?.envPatch.CLAUDE_CONFIG_DIR
+    // ponytail: file-backed account folders only; Keychain (macOS) and WSL logins still wait for Claude.
+    if (
+      failureKind === 'stale-token' &&
+      options?.refreshIdleLogin &&
+      accountDir &&
+      credentials.source === 'credentials-file' &&
+      canClaudeRenewLogin(credentials, error) &&
+      (await refreshIdleClaudeLogin(accountDir, credentials.token, options.signal))
+    ) {
+      return fetchActiveClaudeRateLimits({ ...options, refreshIdleLogin: false })
+    }
     if (failureKind === 'stale-token' && !canClaudeRenewLogin(credentials, error)) {
       return makeClaudeUsageResult('error', 'Sign in again to use this account.', {
         ...metadata,

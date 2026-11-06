@@ -25,7 +25,11 @@ export async function fetchInactiveClaudeAccountUsage(
     // Covered accounts share System Default usage and launch routing.
     const authPreparation = getClaudeProfileRouter()?.accountUsagePreparation(account.id)
     return authPreparation
-      ? fetchActiveClaudeRateLimits({ signal: options.signal, authPreparation })
+      ? fetchActiveClaudeRateLimits({
+          signal: options.signal,
+          authPreparation,
+          refreshIdleLogin: true
+        })
       : signInAgain()
   }
   const distro = account.wslDistro

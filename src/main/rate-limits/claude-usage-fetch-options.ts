@@ -7,6 +7,8 @@ export type ClaudeRateLimitFetchOptions = {
   allowUsagePanelSupplement?: boolean
   networkProxySettings?: NetworkProxySettings
   signal?: AbortSignal
+  /** Inactive account folders only: renew an expired login under Claude's own refresh locks. */
+  refreshIdleLogin?: boolean
 }
 
 export type ClaudeManagedAccountUsageOptions = {
