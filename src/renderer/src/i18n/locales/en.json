@@ -31481,5 +31481,27 @@
     "untilCompact": "~{{tokens}} until auto-compact",
     "compact": "Compact session",
     "compactHint": "Send /compact to this session"
+  },
+  "projectSettingsSidebar": {
+    "title": "Project settings",
+    "switchProject": "Switch project",
+    "globalSettings": "Global settings"
+  },
+  "repositorySettingsNav": {
+    "accounts": "Accounts",
+    "hosts": "Hosts & runtime",
+    "worktrees": "Worktree defaults",
+    "hooks": "Hooks & scripts",
+    "sourceControlAi": "Source control AI",
+    "sharedPaths": "Shared paths",
+    "sparsePresets": "Sparse presets",
+    "mcpConfigs": "MCP configs"
+  },
+  "repositoryClaudeAccount": {
+    "noAccounts": "Add a Claude account in Settings first, then choose it here.",
+    "manageAccounts": "Manage Claude accounts"
+  },
+  "settingsSidebar": {
+    "openProjectSettings": "Project settings…"
   }
 }

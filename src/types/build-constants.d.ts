@@ -11,3 +11,6 @@ declare const ORCA_DIAGNOSTICS_TOKEN_URL: string | null
 declare const ORCA_BUILD_COMMIT: string
 
 // ORCA_LAYOUT_OWNER is declared and read in one place: src/shared/workspace-layout/layout-owner-switch.ts.
+
+// False in every electron-vite build: this fork never auto-updates from upstream releases.
+declare const ORCA_UPDATER_ENABLED: boolean

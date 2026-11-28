@@ -3,6 +3,8 @@ import { getGeneralSubPageTitle } from '../general/general-sub-pages'
 import { ActiveSettingsSectionProvider } from '../section-layout/SettingsSection'
 import { SettingsContentScrollElementProvider } from './settings-content-scroll-element'
 import { SettingsSidebar } from '../navigation/SettingsSidebar'
+import { ProjectSettingsSidebar } from '../navigation/ProjectSettingsSidebar'
+import { scrollSubsectionIntoView } from '../navigation/settings-navigation-foundations'
 import { cn } from '@/lib/class-names'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
@@ -94,19 +96,34 @@ export function renderSettingsPage(
       ref={interactions.setSettingsRootNode}
       className="settings-view-shell flex min-h-0 flex-1 overflow-hidden bg-background"
     >
-      <SettingsSidebar
-        settings={model.settings}
-        activeSectionId={model.activeSectionId}
-        generalGroups={view.generalNavGroups}
-        repoSections={view.repoNavSections}
-        searchCandidates={navigation.searchCandidates}
-        searchInputRef={interactions.searchInputRef}
-        // Deep-linked panes/modals own focus; plain entry focuses search.
-        searchAutoFocus={model.settingsNavigationTarget == null}
-        onBack={interactions.closeSettingsPageWithPromptGuard}
-        onSelectSection={actions.scrollToSection}
-        onOpenSearchResult={(result) => void actions.openSettingsSearchResult(result)}
-      />
+      {navigation.projectSectionId ? (
+        <ProjectSettingsSidebar
+          settings={model.settings}
+          projectSectionId={navigation.projectSectionId}
+          repo={model.repos.find((repo) => `repo-${repo.id}` === navigation.projectSectionId)}
+          repoSections={view.repoNavSections}
+          onBack={interactions.closeSettingsPageWithPromptGuard}
+          onSelectProject={actions.scrollToSection}
+          onSelectSubsection={(anchorId) =>
+            scrollSubsectionIntoView(anchorId, interactions.contentScrollRef.current)
+          }
+          onOpenGlobalSettings={() => void actions.scrollToSection('general')}
+        />
+      ) : (
+        <SettingsSidebar
+          settings={model.settings}
+          activeSectionId={model.activeSectionId}
+          generalGroups={view.generalNavGroups}
+          repoSections={view.repoNavSections}
+          searchCandidates={navigation.searchCandidates}
+          searchInputRef={interactions.searchInputRef}
+          // Deep-linked panes/modals own focus; plain entry focuses search.
+          searchAutoFocus={model.settingsNavigationTarget == null}
+          onBack={interactions.closeSettingsPageWithPromptGuard}
+          onSelectSection={actions.scrollToSection}
+          onOpenSearchResult={(result) => void actions.openSettingsSearchResult(result)}
+        />
+      )}
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <SettingsHeader

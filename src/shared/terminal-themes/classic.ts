@@ -1,6 +1,30 @@
 import type { TerminalThemeMap } from './types'
 
 export const CLASSIC_TERMINAL_THEMES: TerminalThemeMap = {
+  // wmux's graphite-dark palette.
+  'Graphite Dark': {
+    background: '#0b0c0e',
+    foreground: '#dfe3ea',
+    cursor: '#4c8dff',
+    selectionBackground: '#1b2433',
+    black: '#1a1c21',
+    red: '#ff6b6b',
+    green: '#3fcf8e',
+    yellow: '#f5a524',
+    blue: '#4c8dff',
+    magenta: '#b48cff',
+    cyan: '#3cc6d6',
+    white: '#dfe3ea',
+    brightBlack: '#6f7682',
+    brightRed: '#ff9191',
+    brightGreen: '#6fddaa',
+    brightYellow: '#f8bd5a',
+    brightBlue: '#7aaaff',
+    brightMagenta: '#cbadff',
+    brightCyan: '#6bd5e1',
+    brightWhite: '#eef0f3'
+  },
+
   'Tango Dark': {
     background: '#000000',
     foreground: '#d3d7cf',

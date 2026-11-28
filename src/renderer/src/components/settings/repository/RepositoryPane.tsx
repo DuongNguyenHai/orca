@@ -17,10 +17,6 @@ import { getRepoExecutionHostId, type ExecutionHostId } from '../../../../../sha
 import { Label } from '../../ui/label'
 import { useShallow } from 'zustand/react/shallow'
 import { RepositoryHooksSection } from './hooks/RepositoryHooksSection'
-import { RepositoryMcpSection } from './mcp/RepositoryMcpSection'
-import { WorktreeSymlinksSection } from './worktrees/WorktreeSymlinksSection'
-import { SparsePresetSettingsSection } from './worktrees/SparsePresetSettingsSection'
-import { RepositorySourceControlAiSection } from './source-control/RepositorySourceControlAiSection'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { RepositorySidebarVisibilitySection } from './RepositorySidebarVisibilitySection'
@@ -29,6 +25,8 @@ import type { SettingsProjectRemovalScope } from '../navigation/settings-project
 import { matchesSettingsSearch } from '../search/settings-search'
 import { useAppStore } from '@/store/index'
 import { getRepositoryIconSectionId } from './repository-settings-targets'
+import { getRepositorySettingsNavAnchorId } from './repository-settings-nav'
+import { anchorSection, renderRepositoryGitSections } from './repository-pane-git-sections'
 import { RepositoryIconPicker } from './identity/RepositoryIconPicker'
 import { getRepositoryPaneSearchMetadata } from './repository-search'
 import { RepositoryHostSetupsSection } from './hosts/RepositoryHostSetupsSection'
@@ -219,6 +217,7 @@ export function RepositoryPane({
     forceFullPaneForRepoMatch || matchesSettingsSearch(searchQuery, identityEntries) ? (
       <SettingsGroup
         key="identity"
+        id={getRepositorySettingsNavAnchorId('identity')}
         title={t('auto.components.settings.RepositoryPane.499a437335', 'Identity')}
         description={
           <>
@@ -306,7 +305,7 @@ export function RepositoryPane({
         />
 
         {!isFolder ? (
-          <>
+          <div id={getRepositorySettingsNavAnchorId('hosts')} className="scroll-mt-4">
             <RepositoryHostSetupsSection
               repo={repo}
               selectedProjectSetupId={selectedProjectSetupId}
@@ -338,13 +337,17 @@ export function RepositoryPane({
               updateRepo={updateSelectedRepo}
               forceVisible={forceFullPaneForRepoMatch}
             />
+          </div>
+        ) : null}
 
-            <RepositoryAccountsSection
-              repo={repo}
-              updateRepo={updateSelectedRepo}
-              forceVisible={forceFullPaneForRepoMatch}
-            />
+        <RepositoryAccountsSection
+          repo={repo}
+          updateRepo={updateSelectedRepo}
+          forceVisible={forceFullPaneForRepoMatch}
+        />
 
+        {!isFolder ? (
+          <div id={getRepositorySettingsNavAnchorId('worktrees')} className="scroll-mt-4">
             <RepositoryWorktreeDefaultsSection
               repo={repo}
               settings={repoOwnerSettings}
@@ -357,7 +360,7 @@ export function RepositoryPane({
               }
               forceVisible={forceFullPaneForRepoMatch}
             />
-          </>
+          </div>
         ) : null}
       </SettingsGroup>
     ) : null,
@@ -367,7 +370,7 @@ export function RepositoryPane({
       updateRepo={updateSelectedRepo}
       forceVisible={forceFullPaneForRepoMatch}
     />,
-    hooksSection,
+    anchorSection('hooks', hooksSection),
     forceFullPaneForRepoMatch ||
     matchesSettingsSearch(searchQuery, [getRepositoryFormatterSearchEntry(t)]) ? (
       <RepositoryFormatterSection
@@ -377,27 +380,22 @@ export function RepositoryPane({
         forceVisible={forceFullPaneForRepoMatch}
       />
     ) : null,
-    !isFolder &&
-    (forceFullPaneForRepoMatch || matchesSettingsSearch(searchQuery, sourceControlAiEntries)) ? (
-      <RepositorySourceControlAiSection
-        key="source-control-ai"
-        repo={repo}
-        updateRepo={updateSelectedRepo}
-        writeSourceControlAiSettings={writeSourceControlAiSettings}
-      />
-    ) : null,
-    !isFolder &&
-    !repo.connectionId &&
-    (forceFullPaneForRepoMatch || matchesSettingsSearch(searchQuery, symlinkEntries)) ? (
-      <WorktreeSymlinksSection key="symlinks" repo={repo} updateRepo={updateSelectedRepo} />
-    ) : null,
-    !isFolder &&
-    (forceFullPaneForRepoMatch || matchesSettingsSearch(searchQuery, sparsePresetEntries)) ? (
-      <SparsePresetSettingsSection key={`sparse-presets:${repo.id}`} repoId={repo.id} />
-    ) : null,
-    !isFolder && (forceFullPaneForRepoMatch || matchesSettingsSearch(searchQuery, mcpEntries)) ? (
-      <RepositoryMcpSection key={`mcp-configs:${selectedHostId}:${repo.id}`} repo={repo} />
-    ) : null,
+    ...(isFolder
+      ? []
+      : renderRepositoryGitSections({
+          repo,
+          searchQuery,
+          forceVisible: forceFullPaneForRepoMatch,
+          selectedHostId,
+          entries: {
+            sourceControlAi: sourceControlAiEntries,
+            sharedPaths: symlinkEntries,
+            sparsePresets: sparsePresetEntries,
+            mcp: mcpEntries
+          },
+          updateRepo: updateSelectedRepo,
+          writeSourceControlAiSettings
+        })),
     forceFullPaneForRepoMatch || matchesSettingsSearch(searchQuery, [sidebarVisibilityEntry]) ? (
       <RepositorySidebarVisibilitySection
         key="sidebar-visibility"

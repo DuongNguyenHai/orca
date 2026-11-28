@@ -1,6 +1,6 @@
 import type { KeyboardEvent, RefObject } from 'react'
 import { useDeferredValue, useId, useMemo, useState } from 'react'
-import { ArrowLeft, Server } from 'lucide-react'
+import { ArrowLeft, ChevronRight, FolderCog } from 'lucide-react'
 import type { RepoIcon } from '../../../../../shared/repository/appearance/repo-icon'
 import type {
   SettingsNavIcon,
@@ -9,8 +9,6 @@ import type {
 import type { GitHubRepositoryIdentity } from '../../../../../shared/github/repositories/repository-identity'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { cn } from '@/lib/class-names'
-import { RepoIconGlyph } from '../../repo/repo-icon'
-import { RepoForkIndicator } from '../../repo/repo-fork-indicator'
 import { Button } from '../../ui/button'
 import { SetupGuideProgressRing } from '../../setup-guide/SetupGuideProgressRing'
 import {
@@ -125,6 +123,15 @@ function SettingsSetupGuideNavRow({
   )
 }
 
+export function settingsNavItemClassName(isActive: boolean): string {
+  return cn(
+    'flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-[13px] outline-none transition-colors duration-150 focus-visible:ring-[3px] focus-visible:ring-worktree-sidebar-ring/50',
+    isActive
+      ? 'bg-worktree-sidebar-accent font-medium text-worktree-sidebar-accent-foreground ring-1 ring-worktree-sidebar-ring/25'
+      : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-accent/60 hover:text-worktree-sidebar-foreground'
+  )
+}
+
 export function SettingsSidebar({
   activeSectionId,
   settings,
@@ -207,13 +214,10 @@ export function SettingsSidebar({
   // Hiding the app-sidebar prompt must not remove Settings’ stable checklist entry.
   const showSetupGuideTopRow =
     setupGuideProgress.ready && setupGuideProgress.doneCount < setupGuideProgress.total
-  const navItemClassName = (isActive: boolean): string =>
-    cn(
-      'flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-[13px] outline-none transition-colors duration-150 focus-visible:ring-[3px] focus-visible:ring-worktree-sidebar-ring/50',
-      isActive
-        ? 'bg-worktree-sidebar-accent font-medium text-worktree-sidebar-accent-foreground ring-1 ring-worktree-sidebar-ring/25'
-        : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-accent/60 hover:text-worktree-sidebar-foreground'
-    )
+  const navItemClassName = settingsNavItemClassName
+  const activeRepoId = useAppStore((state) => state.activeRepoId)
+  const openSettingsTarget = useAppStore((state) => state.openSettingsTarget)
+  const firstRepoId = repoSections[0]?.id.replace('repo-', '')
   const installStatusLabel = (status: VisibleInstallStatus): string => {
     switch (status) {
       case 'update-available':
@@ -334,55 +338,27 @@ export function SettingsSidebar({
                 </div>
               </div>
             ))}
-
-            <div className="space-y-2">
-              <p className="px-3 text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                {t('auto.components.settings.SettingsSidebar.5c9669ff9c', 'Projects')}
-              </p>
-
-              {repoSections.length > 0 ? (
-                <div className="space-y-1">
-                  {repoSections.map((section) => {
-                    const isActive = activeSectionId === section.id
-
-                    return (
-                      <button
-                        key={section.id}
-                        aria-current={isActive ? 'page' : undefined}
-                        data-current={isActive ? 'true' : undefined}
-                        onClick={() => onSelectSection(section.id)}
-                        className={navItemClassName(isActive)}
-                      >
-                        <RepoIconGlyph
-                          repoIcon={section.repoIcon}
-                          color={section.badgeColor}
-                          className="size-4 shrink-0 text-muted-foreground"
-                          iconClassName="size-3.5"
-                        />
-                        <span className="truncate">{section.title}</span>
-                        <RepoForkIndicator upstream={section.upstream} />
-                        {section.isRemote && (
-                          <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
-                            <Server className="size-3" />
-                            {t('auto.components.settings.SettingsSidebar.e0900f83e7', 'SSH')}
-                          </span>
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-              ) : (
-                <p className="px-3 text-xs text-muted-foreground">
-                  {t(
-                    'auto.components.settings.SettingsSidebar.df38d612b7',
-                    'No projects added yet.'
-                  )}
-                </p>
-              )}
-            </div>
           </div>
         </div>
       )}
+
+      {repoSections.length > 0 ? (
+        <div className="border-t border-worktree-sidebar-divider px-3 py-3">
+          <button
+            type="button"
+            onClick={() =>
+              openSettingsTarget({ pane: 'repo', repoId: activeRepoId ?? firstRepoId ?? null })
+            }
+            className={navItemClassName(false)}
+          >
+            <FolderCog className="size-4 shrink-0" />
+            <span className="flex-1 truncate">
+              {t('settingsSidebar.openProjectSettings', 'Project settings…')}
+            </span>
+            <ChevronRight className="size-3.5 shrink-0" />
+          </button>
+        </div>
+      ) : null}
     </aside>
   )
 }

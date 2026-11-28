@@ -158,13 +158,23 @@ export function useSettingsNavigationModel(
     return section ? getSettingsSectionSearchEntries(section) : []
   }
 
+  // Project settings is its own view: it lists one project, the global view lists no project.
+  const scopeSectionId = interactions.pendingNavSectionRef.current ?? model.activeSectionId
+  const projectSectionId =
+    scopeSectionId.startsWith('repo-') && navSectionById.has(scopeSectionId) ? scopeSectionId : null
   const visibleNavSections = useMemo(() => {
+    const scopedSections = navSections.filter((section) =>
+      projectSectionId ? section.id === projectSectionId : !section.id.startsWith('repo-')
+    )
     const rankedSections = rankSettingsSearchItems(
       model.settingsSearchQuery,
-      navSections,
+      scopedSections,
       getSettingsSectionSearchEntries
     ).map(({ item }) => item)
     const visible = [...rankedSections]
+    if (projectSectionId) {
+      return visible
+    }
     for (const [id, dirty] of [
       ['git', model.hasUnsavedCommitPromptChanges || model.hasUnsavedBranchPromptChanges],
       ['chat', model.hasUnsavedChatPromptChanges]
@@ -181,6 +191,7 @@ export function useSettingsNavigationModel(
     model.hasUnsavedChatPromptChanges,
     navSectionById,
     navSections,
+    projectSectionId,
     model.settingsSearchQuery
   ])
   const visibleSectionIds = useMemo(
@@ -229,6 +240,7 @@ export function useSettingsNavigationModel(
     navSections,
     getSectionSearchEntries,
     searchCandidates,
+    projectSectionId,
     visibleNavSections,
     visibleSectionIds,
     projectByRepoId,

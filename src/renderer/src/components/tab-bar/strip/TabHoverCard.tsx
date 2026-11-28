@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from
 import { flushSync } from 'react-dom'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
+const OWN_HOVER_CARD_SELECTOR = '[data-tab-context-ring]'
+
 export function TabHoverCard({
   children,
   title,
@@ -32,6 +34,9 @@ export function TabHoverCard({
   const dismiss = () => flushSync(() => setOpen(false))
   const interactive = alert !== undefined && alert !== null
   const canOpen = (): boolean => {
+    if (triggerRef.current?.querySelector(`${OWN_HOVER_CARD_SELECTOR}:hover`)) {
+      return false
+    }
     const label = triggerRef.current?.querySelector<HTMLElement>('.tab-label')
     return interactive || showWhenUnclipped || !!(label && label.scrollWidth > label.clientWidth)
   }
@@ -64,6 +69,12 @@ export function TabHoverCard({
           triggerRef.current = node
         }}
         asChild
+        onPointerOver={(event) => {
+          // Controls with their own hover card (the context ring) must not stack this one on top.
+          if ((event.target as Element).closest(OWN_HOVER_CARD_SELECTOR)) {
+            setOpen(false)
+          }
+        }}
         onFocus={(event) => {
           // Nested controls own their focus hints.
           if (event.target !== event.currentTarget) {

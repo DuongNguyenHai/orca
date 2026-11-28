@@ -154,7 +154,10 @@ export type SettingsNavigationActions = ReturnType<typeof useSettingsNavigationA
 
 export function buildSettingsViewModel(
   model: Pick<SettingsStoreModel, 'repos' | 'settingsSearchQuery' | 'activeSectionId'>,
-  navigation: Pick<SettingsNavigationModel, 'visibleNavSections' | 'neededSectionIds'>,
+  navigation: Pick<
+    SettingsNavigationModel,
+    'navSections' | 'visibleNavSections' | 'neededSectionIds'
+  >,
   t: Translate = translate
 ) {
   const generalNavSections = navigation.visibleNavSections.filter(
@@ -171,7 +174,8 @@ export function buildSettingsViewModel(
       sections: generalNavSections.filter((section) => section.group === group.id)
     }))
     .filter((group) => group.sections.length > 0 || group.id === 'setup')
-  const repoNavSections = navigation.visibleNavSections
+  // The project switcher lists every project, independent of the current view's search.
+  const repoNavSections = navigation.navSections
     .filter((section) => section.group === 'repositories')
     .map((section) => {
       const repo = model.repos.find((entry) => entry.id === section.id.replace('repo-', ''))

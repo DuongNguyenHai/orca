@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { ClaudeRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
 import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import { Button } from '../../ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { searchKeywords } from '../search/settings-search-keywords'
@@ -28,6 +29,7 @@ export function RepositoryClaudeAccountSection({
   const globalSelection = useAppStore(
     (store) => store.settings?.activeClaudeManagedAccountIdsByRuntime?.host ?? null
   )
+  const openSettingsTarget = useAppStore((store) => store.openSettingsTarget)
 
   useEffect(() => {
     let cancelled = false
@@ -47,8 +49,45 @@ export function RepositoryClaudeAccountSection({
   const selectableAccounts = (state?.accounts ?? []).filter(
     (account) => (account.managedAuthRuntime ?? 'host') === 'host'
   )
-  if (!state || (selectableAccounts.length === 0 && !repo.claudeAccountId)) {
+  if (!state) {
     return null
+  }
+  const title = translate(
+    'auto.components.settings.RepositoryClaudeAccountSection.title',
+    'Claude account'
+  )
+  const description = translate(
+    'auto.components.settings.RepositoryClaudeAccountSection.description',
+    "Choose which Claude account this repo's terminals use."
+  )
+  const keywords = searchKeywords([repo.displayName, 'claude', 'claude account', 'account'])
+  if (selectableAccounts.length === 0 && !repo.claudeAccountId) {
+    return (
+      <SearchableSetting
+        title={title}
+        description={description}
+        keywords={keywords}
+        className="space-y-2"
+        forceVisible={forceVisible}
+      >
+        <div className="text-sm font-semibold">{title}</div>
+        <p className="text-xs text-muted-foreground">
+          {translate(
+            'repositoryClaudeAccount.noAccounts',
+            'Add a Claude account in Settings first, then choose it here.'
+          )}
+        </p>
+        <Button
+          variant="outline"
+          size="xs"
+          onClick={() =>
+            openSettingsTarget({ pane: 'accounts', repoId: null, sectionId: 'accounts-claude' })
+          }
+        >
+          {translate('repositoryClaudeAccount.manageAccounts', 'Manage Claude accounts')}
+        </Button>
+      </SearchableSetting>
+    )
   }
   const isLocal = getRepoExecutionHostId(repo) === 'local'
   const globalAccountId = state.activeAccountIdsByRuntime?.host ?? state.activeAccountId ?? null
@@ -76,18 +115,11 @@ export function RepositoryClaudeAccountSection({
     }
   }
 
-  const title = translate(
-    'auto.components.settings.RepositoryClaudeAccountSection.title',
-    'Claude account'
-  )
   return (
     <SearchableSetting
       title={title}
-      description={translate(
-        'auto.components.settings.RepositoryClaudeAccountSection.description',
-        "Choose which Claude account this repo's terminals use."
-      )}
-      keywords={searchKeywords([repo.displayName, 'claude', 'claude account', 'account'])}
+      description={description}
+      keywords={keywords}
       className="space-y-3"
       forceVisible={forceVisible}
     >
