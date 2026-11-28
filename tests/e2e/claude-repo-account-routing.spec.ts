@@ -2,15 +2,19 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import type { Page } from '@stablyai/playwright-test'
-import { test, expect } from './helpers/orca-app'
-import { ensureTerminalVisible, waitForActiveWorktree, switchToWorktree } from './helpers/store'
+import { expect, type Page } from '@stablyai/playwright-test'
+import { test } from './desktop/electron-fixtures/orca-app'
+import {
+  ensureTerminalVisible,
+  waitForActiveWorktree,
+  switchToWorktree
+} from './desktop/renderer-probes/store'
+import { waitForActivePanePtyId } from './terminal/input/terminal'
 import {
   execInTerminal,
-  getTerminalContent,
-  waitForActivePanePtyId,
   waitForActiveTerminalManager
-} from './helpers/terminal'
+} from './terminal/layout/terminal-pane-operations'
+import { getTerminalContent } from './terminal/layout/terminal-pane-identity'
 
 // A fake `claude` that only reports which account folder Orca's shell function chose.
 const fakeBin = realpathSync.native(mkdtempSync(path.join(os.tmpdir(), 'orca-e2e-fake-claude-')))

@@ -9,16 +9,17 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions
+  useWindowDimensions,
+  type HostInstance
 } from 'react-native'
 import { Check } from 'lucide-react-native'
-import { useReducedMotionEnabled } from '../../platform/use-reduced-motion'
+import { useReducedMotionEnabled } from '../../platform/accessibility/use-reduced-motion'
 import { useBackClaim } from '../../navigation/use-back-claim'
-import { colors, radii, spacing, typography } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
-import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
+import { radii, spacing, typography } from '../../theme/mobile-theme'
+import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
+import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
-import type { ActionSheetAction } from '../ActionSheetModal'
+import type { ActionSheetAction } from '../sheets/ActionSheetModal'
 
 const MENU_WIDTH = 252
 const ANCHOR_GAP = 6
@@ -33,7 +34,7 @@ type Anchor = { top: number; right: number } | { bottom: number; right: number }
 type PullDownMenuProps = {
   visible: boolean
   /** The button the menu drops from. */
-  anchorRef: RefObject<View | null>
+  anchorRef: RefObject<HostInstance | null>
   /** Groups are separated by a thicker divider, like an iOS menu's sections. */
   groups: readonly (readonly ActionSheetAction[])[]
   onClose: () => void
@@ -41,7 +42,8 @@ type PullDownMenuProps = {
 
 // The iOS pull-down: a small menu dropping from the button that opened it, instead of a sheet from the bottom.
 export function PullDownMenu({ visible, anchorRef, groups, onClose }: PullDownMenuProps) {
-  useMobileColorScheme()
+  const colors = useMobileColors()
+  const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const window = useWindowDimensions()
   const reducedMotion = useReducedMotionEnabled()
@@ -196,7 +198,9 @@ export function PullDownMenu({ visible, anchorRef, groups, onClose }: PullDownMe
                       disabled={action.disabled || action.loading}
                       onPress={() => press(action)}
                       accessibilityRole="menuitem"
-                      accessibilityLabel={action.label}
+                      accessibilityLabel={
+                        action.status ? `${action.label}, ${action.status}` : action.label
+                      }
                       accessibilityHint={action.hint}
                       accessibilityState={
                         action.checked === undefined ? undefined : { checked: action.checked }
@@ -213,6 +217,11 @@ export function PullDownMenu({ visible, anchorRef, groups, onClose }: PullDownMe
                           </Text>
                         ) : null}
                       </View>
+                      {action.status ? (
+                        <Text style={styles.status} numberOfLines={1}>
+                          {action.status}
+                        </Text>
+                      ) : null}
                       {action.checked ? (
                         <Check size={17} color={tint} strokeWidth={2.2} />
                       ) : action.renderIcon ? (
@@ -232,7 +241,7 @@ export function PullDownMenu({ visible, anchorRef, groups, onClose }: PullDownMe
   )
 }
 
-const styles = themedStyleSheet(() => ({
+const stylesSheet = themedStyleSheet((colors) => ({
   menu: {
     position: 'absolute',
     width: MENU_WIDTH,
@@ -280,5 +289,12 @@ const styles = themedStyleSheet(() => ({
   hint: {
     color: colors.textSecondary,
     fontSize: typography.metaSize
+  },
+  status: {
+    marginLeft: 'auto',
+    flexShrink: 0,
+    color: colors.textSecondary,
+    fontSize: typography.metaSize,
+    fontVariant: ['tabular-nums']
   }
 }))

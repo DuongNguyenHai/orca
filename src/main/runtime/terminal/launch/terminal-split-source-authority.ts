@@ -1,19 +1,19 @@
-import { claudeRouteScopeForPaneKey } from '../../../claude-accounts/claude-route-scope'
-import type { ClaudeRouteScope } from '../../../claude-accounts/claude-profile-router'
+import { claudeRouteScopeForPaneKey } from '../../../claude-accounts/profiles/routing/claude-route-scope'
+import type { ClaudeRouteScope } from '../../../claude-accounts/profiles/routing/claude-repo-route-bindings'
 import type { TerminalIdentityReadContext } from '../query/terminal-identity-read-context'
 import { OrcaRuntimeWithSplitPaneInMain } from './terminal-split-in-main'
-import { resolveTerminalSessionWorktreeId } from '../../runtime-worktree-path-identity'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
-import { terminalLayoutContainsLeaf } from '../../../../shared/workspace-session-pane-ownership'
+import { resolveTerminalSessionWorktreeId } from '../../workspaces/catalog/runtime-worktree-path-identity'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import { terminalLayoutContainsLeaf } from '../../../../shared/workspace-session/workspace-session-pane-ownership'
 import type {
   AgentTeamsTmuxCompatRequest,
   AgentTeamsTmuxCompatResponse
-} from '../../claude-agent-teams-types'
+} from '../agent-teams/claude-agent-teams-types'
 import {
   ensureClaudeAgentTeamsShimDir,
   resolveClaudeAgentTeamsShimBin
-} from '../../claude-agent-teams-shim-env'
-import { applyClaudeEnvPatch } from '../../../claude-accounts/environment'
+} from './claude-agent-teams-shim-env'
+import { applyClaudeEnvPatch } from '../../../claude-accounts/runtime-auth/environment'
 import { worktreeIdsEqual } from '../../../../shared/worktree/id'
 import { splitPanePendingError } from './terminal-split-retry'
 import {
@@ -131,6 +131,7 @@ export abstract class OrcaRuntimeWithResolveTerminalSplitSourceAuthority extends
   ): Promise<AgentTeamsTmuxCompatResponse> {
     return await this.claudeAgentTeams.handleTmuxCompat(request, {
       splitTerminal: (handle, opts) => this.splitTerminal(handle, opts),
+      allocateTerminalHandle: () => this.createPreAllocatedTerminalHandle(),
       readTerminal: (handle, opts) => this.readTerminal(handle, opts),
       sendTerminal: (handle, action, options) => this.sendTerminal(handle, action, options),
       focusTerminal: (handle) => this.focusTerminal(handle),
@@ -186,6 +187,10 @@ export abstract class OrcaRuntimeWithResolveTerminalSplitSourceAuthority extends
     })
     const env = auth ? { ...auth.envPatch, ...launch.env } : launch.env
     return { env }
+  }
+
+  shareClaudeAgentTeamsLeadMcpEnv(leadEnv: Readonly<Record<string, string>>): void {
+    this.claudeAgentTeams.shareLeadMcpRelayEnv(leadEnv)
   }
 
   // Why: a leader handle that never binds to a PTY (lost pane race) has no exit
